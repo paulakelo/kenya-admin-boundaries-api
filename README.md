@@ -153,7 +153,7 @@ curl -I -H "If-None-Match: $ETAG" http://localhost:18080/api/v1/counties
 ```
 
 ---
-
+<!--
 ## Architecture Decision Records (ADRs)
 
 Detailed records of all design choices, discarded alternatives, and empirical benchmarks are archived in [`docs/adr/`](docs/adr/):
@@ -169,3 +169,4 @@ Detailed records of all design choices, discarded alternatives, and empirical be
 * **[ADR 0008: Final Architectural Assessment & v1 vs v2 Empirical Comparison](docs/adr/0008-v1-vs-v2-final-comparison.md)**
 
 For a complete deep-dive into platform topology, spatial indexing, and frontend design tokens, see **[docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md)**.
+-->
