@@ -11,6 +11,7 @@ services:
       -c max_connections=25
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-spatial_db}
     ports: [] # published via docker-compose.override.yml in dev
     volumes:
@@ -32,7 +33,7 @@ services:
     environment:
       PORT: 8080
       ENVIRONMENT: ${ENVIRONMENT:-production}
-      DATABASE_URL: postgres://${POSTGRES_USER:-user}:Kapcherop250.@db:5432/${POSTGRES_DB:-spatial_db}?sslmode=disable
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD or DATABASE_URL must be set}@db:5432/${POSTGRES_DB:-spatial_db}?sslmode=disable}
       STATIC_DIR: /app/frontend/dist
     ports:
       - "18080:8080"
