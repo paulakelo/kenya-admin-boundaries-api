@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -71,5 +72,31 @@ func LoadConfig(path string) (config Config, err error) {
 	}
 
 	err = v.Unmarshal(&config)
+	if err != nil {
+		return
+	}
+
+	// Strip matching surrounding quotes in case env vars were injected via `docker --env-file`
+	// or copied with quotes from a .env file.
+	stripQuotes := func(s string) string {
+		s = strings.TrimSpace(s)
+		if len(s) >= 2 && ((s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'')) {
+			return s[1 : len(s)-1]
+		}
+		return s
+	}
+	config.Environment = stripQuotes(config.Environment)
+	config.Port = stripQuotes(config.Port)
+	config.DBUrl = stripQuotes(config.DBUrl)
+	config.DBUrlUnpooled = stripQuotes(config.DBUrlUnpooled)
+	config.NeonBranch = stripQuotes(config.NeonBranch)
+	config.NeonRealtimeURL = stripQuotes(config.NeonRealtimeURL)
+	config.NeonRealtimeSecret = stripQuotes(config.NeonRealtimeSecret)
+	config.RealtimeSignerURL = stripQuotes(config.RealtimeSignerURL)
+	config.AWSAccessKeyID = stripQuotes(config.AWSAccessKeyID)
+	config.AWSSecretAccessKey = stripQuotes(config.AWSSecretAccessKey)
+	config.AWSEndpointURLS3 = stripQuotes(config.AWSEndpointURLS3)
+	config.AWSRegion = stripQuotes(config.AWSRegion)
+	config.ObjectStorageBucket = stripQuotes(config.ObjectStorageBucket)
 	return
 }

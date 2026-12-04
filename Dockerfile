@@ -11,7 +11,20 @@ COPY frontend/ ./
 RUN npm run build
 
 # ==========================================
-# Stage 2: Compile the Go 1.25 REST Engine
+# Stage 2: Build the Neon Realtime Signer
+# ==========================================
+FROM node:22-alpine AS realtime-builder
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY neon.ts ./
+COPY realtime-server/ ./realtime-server/
+RUN npm run build:realtime && npm prune --omit=dev
+
+# ==========================================
+# Stage 3: Compile the Go 1.25 REST Engine
 # ==========================================
 FROM golang:1.25-alpine AS backend-builder
 WORKDIR /app
@@ -28,9 +41,9 @@ COPY pkg/ ./pkg/
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /bin/api ./backend/cmd/api
 
 # ==========================================
-# Stage 3: Minimal Self-Contained Runtime
+# Stage 4: Minimal Self-Contained Runtime
 # ==========================================
-FROM alpine:3.20 AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app
 
 RUN apk add --no-cache ca-certificates tzdata
@@ -40,6 +53,11 @@ COPY --from=backend-builder /bin/api /usr/local/bin/api
 
 # Copy static frontend bundle
 COPY --from=frontend-builder /app/frontend/dist /app/frontend/dist
+
+# Copy Neon Realtime signer & pruned runtime dependencies
+COPY --from=realtime-builder /app/package.json /app/package.json
+COPY --from=realtime-builder /app/node_modules /app/node_modules
+COPY --from=realtime-builder /app/realtime-server/dist /app/realtime-server/dist
 
 ENV PORT=8080
 ENV STATIC_DIR=/app/frontend/dist
