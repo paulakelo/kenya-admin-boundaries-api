@@ -30,6 +30,12 @@ func TestHTTPCacheMiddleware_Headers(t *testing.T) {
 	if cc != "public, max-age=86400, stale-while-revalidate=604800" {
 		t.Errorf("unexpected Cache-Control header: %q", cc)
 	}
+	if cdnCC := w.Header().Get("CDN-Cache-Control"); cdnCC != cc {
+		t.Errorf("unexpected CDN-Cache-Control header: %q", cdnCC)
+	}
+	if cfCC := w.Header().Get("Cloudflare-CDN-Cache-Control"); cfCC != cc {
+		t.Errorf("unexpected Cloudflare-CDN-Cache-Control header: %q", cfCC)
+	}
 
 	etag := w.Header().Get("ETag")
 	if etag == "" {
@@ -79,5 +85,31 @@ func TestHTTPCacheMiddleware_NonGet(t *testing.T) {
 	}
 	if w.Header().Get("Cache-Control") != "" {
 		t.Errorf("expected no Cache-Control on POST request")
+	}
+}
+
+func TestHTTPCacheMiddleware_SkipsDynamicNeonRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	r := gin.New()
+	r.Use(HTTPCacheMiddleware(86400, 604800))
+	r.GET("/api/v1/exports", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"exports": []string{}})
+	})
+	r.GET("/api/v1/realtime/config", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"enabled": true})
+	})
+
+	for _, path := range []string{"/api/v1/exports", "/api/v1/realtime/config"} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodGet, path, nil)
+		r.ServeHTTP(w, req)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: expected 200, got %d", path, w.Code)
+		}
+		if w.Header().Get("ETag") != "" || w.Header().Get("CDN-Cache-Control") != "" {
+			t.Errorf("%s: expected dynamic Neon route to skip static edge caching", path)
+		}
 	}
 }

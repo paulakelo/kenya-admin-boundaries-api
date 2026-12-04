@@ -134,7 +134,25 @@ Base URL: `http://localhost:18080/api/v1`
 | `GET` | `/constituencies` | Returns all 290 national parliamentary constituencies | GeoJSON FeatureCollection | `ETag`, `Cache-Control` |
 | `GET` | `/sub-counties` | Returns all 412 national administrative sub-counties | JSON Array | `ETag`, `Cache-Control` |
 | `GET` | `/wards` | Returns paginated electoral wards (`?page=1&limit=50`) | JSON Array | `ETag`, `Cache-Control` |
+| `GET` | `/exports` | Lists GeoJSON snapshots in Neon Object Storage with presigned URLs | JSON Object | `no-store` |
+| `POST` | `/exports` | Snapshots boundary GeoJSON to Neon Object Storage & indexes `txid` in Postgres | JSON Object | `no-store` |
+| `POST` | `/realtime/exports` | Seals the `boundary_exports` live SQL query via `@neon/realtime/server` | JSON Object | `no-store` |
 | `GET` | `/health` | System uptime, memory stats, and database connectivity | JSON Object | None |
+
+---
+
+## Production Deployment (Render + Neon + Optional Cloudflare)
+
+* **Live Deployment:** `https://kenya-admin-boundaries-api.onrender.com`
+* **Managed Backend Primitives (`neon.ts`):**
+  * **Lakebase Postgres + PostGIS:** Pooled `DATABASE_URL` (`-pooler`) for application traffic; `DATABASE_URL_UNPOOLED` for schema migrations and dumps.
+  * **Neon Object Storage:** Private `uploads` bucket accessed via path-style S3 (`AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`).
+  * **Neon Realtime:** Server-side query sealing via `realtime-server` (`@neon/realtime/server`) and browser live subscriptions via `@neon/realtime-react`.
+* **Optional Cloudflare Edge Caching (Custom Domain Only):**
+  1. Cloudflare requires a custom domain (`CNAME` pointing to `kenya-admin-boundaries-api.onrender.com` configured in Render → **Settings → Custom Domains**); you cannot proxy `*.onrender.com` directly.
+  2. Add a Cloudflare **Cache Rule** marking `/api/v1/counties*`, `/api/v1/constituencies*`, `/api/v1/sub-counties*`, and `/api/v1/wards*` as **Eligible for cache** (Cloudflare bypasses `application/geo+json` / `.json` by default). Keep `/api/v1/exports*` and `/api/v1/realtime*` bypassed (`Cache-Control: no-store`).
+  3. The router sets `TrustedPlatform = gin.PlatformCloudflare` (`CF-Connecting-IP`) and emits `CDN-Cache-Control` / `Cloudflare-CDN-Cache-Control` headers.
+  4. Add your custom domain origin to `preview.realtime.allowedOrigins` in `neon.ts` and re-run `npx neon@latest deploy`.
 
 ---
 

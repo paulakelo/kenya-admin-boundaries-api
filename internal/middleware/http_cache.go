@@ -51,6 +51,8 @@ func HTTPCacheMiddleware(maxAgeSeconds int, staleWhileRevalidateSeconds int) gin
 			etag := `"` + hex.EncodeToString(hash[:16]) + `"`
 
 			c.Header("Cache-Control", cacheControlVal)
+			c.Header("CDN-Cache-Control", cacheControlVal)
+			c.Header("Cloudflare-CDN-Cache-Control", cacheControlVal)
 			c.Header("ETag", etag)
 
 			clientETag := c.GetHeader("If-None-Match")

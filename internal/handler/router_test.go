@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/paula-dot/kenya-admin-boundaries-api/internal/domain"
 	"github.com/paula-dot/kenya-admin-boundaries-api/internal/service"
 	"github.com/paula-dot/kenya-admin-boundaries-api/pkg/geojson"
@@ -121,5 +122,27 @@ func TestListConstituenciesByCountyRoute(t *testing.T) {
 	}
 	if !strings.Contains(b, "FeatureCollection") || !strings.Contains(b, "Test Constituency") {
 		t.Fatalf("unexpected body: %s", b)
+	}
+}
+
+func TestCloudflareClientIPResolution(t *testing.T) {
+	m := &mockService{}
+	var seenIP string
+	r := SetupRouter(m, func(c *gin.Context) {
+		seenIP = c.ClientIP()
+		c.Next()
+	})
+
+	req := httptest.NewRequest("GET", "/api/v1/counties/test-slug", nil)
+	req.Header.Set("CF-Connecting-IP", "198.51.100.42")
+	req.Header.Set("X-Forwarded-For", "203.0.113.9")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected status 200 got %d", w.Code)
+	}
+	if seenIP != "198.51.100.42" {
+		t.Fatalf("expected ClientIP 198.51.100.42 from CF-Connecting-IP, got %q", seenIP)
 	}
 }
