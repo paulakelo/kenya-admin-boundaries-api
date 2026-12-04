@@ -18,7 +18,7 @@ export default function LayerTabs({
   onBasemapChange,
 }: LayerTabsProps) {
   return (
-    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
       {/* Layer selector */}
       <Tabs
         value={activeLayer}

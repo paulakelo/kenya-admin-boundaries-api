@@ -82,55 +82,56 @@ export default function Playground() {
 
       {/* Map Content Area */}
       <main className="flex-1 relative w-full h-full bg-surface-sunken overflow-hidden">
-        {/* Layer & Basemap Switcher Toolbar */}
-        <LayerTabs
-          activeLayer={activeLayer}
-          onLayerChange={setActiveLayer}
-          basemap={basemap}
-          onBasemapChange={setBasemap}
-        />
+        {/* Unified Top Map Toolbar (prevents overlap at any viewport width) */}
+        <div className="absolute top-4 left-4 right-4 z-[1000] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <nav aria-label="Map Tools" className="flex flex-wrap items-center gap-2 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              aria-expanded={isSidebarOpen}
+              className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title={isSidebarOpen ? "Collapse explorer sidebar" : "Expand explorer sidebar"}
+            >
+              <Layers className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span className="font-bold">{isSidebarOpen ? "Hide Explorer" : "Show Explorer"}</span>
+            </button>
 
-        {/* Floating Toolbar with Navigation */}
-        <nav aria-label="Map Tools" className="absolute top-4 left-4 z-[1000] flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsSidebarOpen((prev) => !prev)}
-            aria-expanded={isSidebarOpen}
-            className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            title={isSidebarOpen ? "Collapse explorer sidebar" : "Expand explorer sidebar"}
-          >
-            <Layers className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span className="font-bold">{isSidebarOpen ? "Hide Explorer" : "Show Explorer"}</span>
-          </button>
+            <Link
+              to="/"
+              className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Return to Portal Overview"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>Home</span>
+            </Link>
 
-          <Link
-            to="/"
-            className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            title="Return to Portal Overview"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span>Home</span>
-          </Link>
+            <Link
+              to="/docs"
+              className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Open API Reference"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>Docs</span>
+            </Link>
 
-          <Link
-            to="/docs"
-            className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            title="Open API Reference"
-          >
-            <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span>Docs</span>
-          </Link>
+            <button
+              type="button"
+              onClick={() => setIsExportsOpen((prev) => !prev)}
+              className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Toggle Neon Live Exports (Object Storage + Realtime)"
+            >
+              <Radio className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>Live Exports</span>
+            </button>
+          </nav>
 
-          <button
-            type="button"
-            onClick={() => setIsExportsOpen((prev) => !prev)}
-            className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            title="Toggle Neon Live Exports (Object Storage + Realtime)"
-          >
-            <Radio className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span>Live Exports</span>
-          </button>
-        </nav>
+          <LayerTabs
+            activeLayer={activeLayer}
+            onLayerChange={setActiveLayer}
+            basemap={basemap}
+            onBasemapChange={setBasemap}
+          />
+        </div>
 
         {isExportsOpen && (
           <div className="absolute bottom-6 right-6 z-[1000]">

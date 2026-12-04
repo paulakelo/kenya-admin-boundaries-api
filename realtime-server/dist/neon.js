@@ -2,7 +2,13 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({
     // Declare your Neon services here
     preview: {
-        realtime: true,
+        realtime: {
+            allowedOrigins: [
+                "https://kenya-admin-boundaries-api.onrender.com",
+                "http://localhost:18080",
+                "http://localhost:5173",
+            ],
+        },
     },
     auth: false,
     buckets: {
