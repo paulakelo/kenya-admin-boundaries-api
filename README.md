@@ -2,7 +2,7 @@
 
 A high-performance, cost-prudent geospatial REST engine and unified developer portal delivering administrative and electoral boundaries across Kenya down to the constituency and ward levels.
 
-Engineered with Golang 1.25 Clean Architecture, PostGIS 3.3 2D GIST spatial indexing, in-process thread-safe LRU caching, standard-library sliding-window rate limiting, HTTP `Cache-Control` / `ETag` conditional revalidation, and a WCAG 2.1 AA compliant Developer Portal served directly from a single ~30MB container image.
+Engineered with Golang 1.25 Clean Architecture, PostGIS 3.3 2D GIST spatial indexing, in-process thread-safe LRU caching, standard-library sliding-window rate limiting, HTTP `Cache-Control` / `ETag` conditional revalidation, and a WCAG 2.1 AA compliant Developer Portal served directly from a single unified container image.
 
 ---
 
@@ -51,12 +51,14 @@ Engineered with Golang 1.25 Clean Architecture, PostGIS 3.3 2D GIST spatial inde
 │   ├── cache/                        # Thread-safe in-process memory cache implementation
 │   ├── domain/                       # Core domain models (County, Constituency, SubCounty, Ward)
 │   ├── handler/                      # HTTP transport layer, static asset serving & Gin routes
-│   ├── middleware/                   # Rate limiter, HTTP ETag cache & CORS middleware
-│   ├── repository/postgres/          # sqlc-generated type-safe PostgreSQL/PostGIS repositories
-│   └── service/                      # Business logic & caching interfaces
+│   ├── middleware/                   # Rate limiter, HTTP ETag/CDN cache & CORS middleware
+│   ├── repository/postgres/          # sqlc-generated & pgxpool Lakebase Postgres repositories
+│   ├── service/                      # Business logic & caching interfaces
+│   └── storage/                      # Neon Object Storage (S3 path-style) client
+├── realtime-server/                  # TypeScript @neon/realtime/server query sealer
 ├── frontend/                         # React 19 Developer Portal & Map Explorer
 │   ├── src/
-│   │   ├── components/               # Modular presentation components (Landing, Map, Sidebar)
+│   │   ├── components/               # Modular presentation components (Landing, Map, Sidebar, LiveExports)
 │   │   ├── data/                     # Centralized content & API endpoint specifications (DRY)
 │   │   └── views/                    # Top-level route orchestrators (LandingPage, ApiDocs, Playground)
 ├── docs/
@@ -65,7 +67,8 @@ Engineered with Golang 1.25 Clean Architecture, PostGIS 3.3 2D GIST spatial inde
 │   ├── history/                      # Historical v1 architecture documentation
 │   └── PROJECT_ARCHITECTURE.md       # Definitive v2 technical architecture document
 ├── migrations/                       # PostGIS database schema migrations
-├── Dockerfile                        # 3-stage multi-stage build (Node 22 + Go 1.25 + Alpine 3.20)
+├── neon.ts                           # Neon Infrastructure-as-Code config (Postgres, Object Storage, Realtime)
+├── Dockerfile                        # 4-stage multi-stage build (React SPA + Realtime signer + Go API + Node 22 Alpine)
 ├── docker-compose.yml                # Production orchestration definitions (db + api)
 └── docker-compose.override.yml       # Local development port mapping & volume overrides
 ```
@@ -101,7 +104,7 @@ Check the memory footprint:
 docker stats --no-stream
 ```
 
-*(Total memory consumption across both containers is ~18 MiB at idle!)*
+Total memory consumption across both containers is ~18 MiB at idle.
 
 ### 2. Local Development (Optional)
 
