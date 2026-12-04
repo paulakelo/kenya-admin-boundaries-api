@@ -98,3 +98,4 @@ aws_credentials
 *.swo
 DEPLOYMENT.md
 .agents/
+.neon
