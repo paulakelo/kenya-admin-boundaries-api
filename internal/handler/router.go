@@ -31,9 +31,6 @@ type AppServices struct {
 // route group. This allows callers to attach rate-limiters, cache-control or auth middleware.
 func SetupRouter(svc interface{}, v1Middleware ...gin.HandlerFunc) *gin.Engine {
 	r := gin.Default()
-	// Respect CF-Connecting-IP when proxied through Cloudflare; falls back to
-	// X-Forwarded-For / X-Real-IP / RemoteAddr when called directly (e.g. Render/local).
-	r.TrustedPlatform = gin.PlatformCloudflare
 
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{"*"},

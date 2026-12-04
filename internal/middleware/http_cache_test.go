@@ -30,12 +30,6 @@ func TestHTTPCacheMiddleware_Headers(t *testing.T) {
 	if cc != "public, max-age=86400, stale-while-revalidate=604800" {
 		t.Errorf("unexpected Cache-Control header: %q", cc)
 	}
-	if cdnCC := w.Header().Get("CDN-Cache-Control"); cdnCC != cc {
-		t.Errorf("unexpected CDN-Cache-Control header: %q", cdnCC)
-	}
-	if cfCC := w.Header().Get("Cloudflare-CDN-Cache-Control"); cfCC != cc {
-		t.Errorf("unexpected Cloudflare-CDN-Cache-Control header: %q", cfCC)
-	}
 
 	etag := w.Header().Get("ETag")
 	if etag == "" {
@@ -108,8 +102,8 @@ func TestHTTPCacheMiddleware_SkipsDynamicNeonRoutes(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: expected 200, got %d", path, w.Code)
 		}
-		if w.Header().Get("ETag") != "" || w.Header().Get("CDN-Cache-Control") != "" {
-			t.Errorf("%s: expected dynamic Neon route to skip static edge caching", path)
+		if w.Header().Get("ETag") != "" || w.Header().Get("Cache-Control") != "" {
+			t.Errorf("%s: expected dynamic Neon route to skip static caching", path)
 		}
 	}
 }
