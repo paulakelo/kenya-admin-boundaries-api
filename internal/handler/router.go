@@ -23,6 +23,7 @@ type AppServices struct {
 	Spatial      *service.SpatialService
 	SubCounty    *service.SubCountyService
 	Ward         *service.WardService
+	Export       *ExportHandler
 }
 
 // SetupRouter wires service into HTTP routes and returns a *gin.Engine.
@@ -289,6 +290,16 @@ func SetupRouter(svc interface{}, v1Middleware ...gin.HandlerFunc) *gin.Engine {
 				}
 				c.JSON(http.StatusNotImplemented, gin.H{"error": "SpatialIntersect not implemented in service"})
 			})
+		}
+
+		// Neon Object Storage + Lakebase Postgres + Neon Realtime routes
+		if svcApp, ok := svc.(*AppServices); ok && svcApp.Export != nil {
+			v1.GET("/exports", svcApp.Export.ListExports)
+			v1.POST("/exports", svcApp.Export.CreateExport)
+			v1.GET("/exports/:id/url", svcApp.Export.PresignExportURL)
+			v1.DELETE("/exports/:id", svcApp.Export.DeleteExport)
+			v1.GET("/realtime/config", svcApp.Export.RealtimeConfig)
+			v1.POST("/realtime/exports", svcApp.Export.SealExportsQuery)
 		}
 	}
 

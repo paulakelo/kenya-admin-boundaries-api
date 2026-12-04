@@ -4,9 +4,10 @@ import axios from "axios";
 import type { FeatureCollection } from "geojson";
 import KenyaMap from "../components/KenyaMap";
 import LayerTabs from "../components/LayerTabs";
+import LiveExportsPanel from "../components/LiveExportsPanel";
 import Sidebar from "../components/Sidebar";
 import { Badge } from "@/components/ui/badge";
-import { Layers, X, ArrowLeft, BookOpen } from "lucide-react";
+import { Layers, X, ArrowLeft, BookOpen, Radio } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 type LayerType = "counties" | "constituencies";
@@ -21,6 +22,7 @@ export default function Playground() {
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [selectedFeatureName, setSelectedFeatureName] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isExportsOpen, setIsExportsOpen] = useState(false);
 
   useEffect(() => {
     axios
@@ -118,7 +120,30 @@ export default function Playground() {
             <BookOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             <span>Docs</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsExportsOpen((prev) => !prev)}
+            className="p-2 rounded-md bg-surface-raised border border-border-strong text-text-heading hover:bg-surface-overlay transition-colors shadow-md text-xs flex items-center gap-1 font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            title="Toggle Neon Live Exports (Object Storage + Realtime)"
+          >
+            <Radio className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span>Live Exports</span>
+          </button>
         </nav>
+
+        {isExportsOpen && (
+          <div className="absolute bottom-6 right-6 z-[1000]">
+            <LiveExportsPanel
+              selectedScope={
+                activeLayer === "counties" && selectedCode
+                  ? `county:${selectedCode}`
+                  : "counties"
+              }
+              onClose={() => setIsExportsOpen(false)}
+            />
+          </div>
+        )}
 
         {/* Selected Polygon Information Panel */}
         {selectedCode && (

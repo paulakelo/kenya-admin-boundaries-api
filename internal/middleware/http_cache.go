@@ -31,8 +31,10 @@ func HTTPCacheMiddleware(maxAgeSeconds int, staleWhileRevalidateSeconds int) gin
 	cacheControlVal := fmt.Sprintf("public, max-age=%d, stale-while-revalidate=%d", maxAgeSeconds, staleWhileRevalidateSeconds)
 
 	return func(c *gin.Context) {
-		// Only evaluate caching headers on idempotent GET and HEAD requests
-		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+		// Skip static 24h caching on non-idempotent methods and dynamic Neon endpoints
+		if (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) ||
+			strings.HasPrefix(c.Request.URL.Path, "/api/v1/exports") ||
+			strings.HasPrefix(c.Request.URL.Path, "/api/v1/realtime") {
 			c.Next()
 			return
 		}

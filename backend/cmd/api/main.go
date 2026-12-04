@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -17,8 +20,10 @@ import (
 	"github.com/paula-dot/kenya-admin-boundaries-api/internal/repository"
 	"github.com/paula-dot/kenya-admin-boundaries-api/internal/repository/postgres"
 	"github.com/paula-dot/kenya-admin-boundaries-api/internal/service"
+	"github.com/paula-dot/kenya-admin-boundaries-api/internal/storage"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -52,8 +57,20 @@ func main() {
 		log.Printf("Using DATABASE_URL (unparsed): %s\n", cfg.DBUrl)
 	}
 
-	// 3. Database Connection Pooling (pgxpool)
-	dbPool, err := pgxpool.New(ctx, cfg.DBUrl)
+	// 3. Database Connection Pooling (pgxpool tuned for Lakebase Postgres)
+	poolCfg, err := pgxpool.ParseConfig(cfg.DBUrl)
+	if err != nil {
+		log.Fatalf("Unable to parse DATABASE_URL: %v\n", err)
+	}
+	// Neon's pooled endpoint (-pooler) uses PgBouncer in transaction mode; disable implicit
+	// protocol prepared-statement caching across pooled connections and allow scale-to-zero.
+	if strings.Contains(poolCfg.ConnConfig.Host, "-pooler") {
+		poolCfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
+	}
+	poolCfg.MinConns = 0
+	poolCfg.MaxConnIdleTime = 5 * time.Minute
+
+	dbPool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		log.Fatalf("Unable to create database connection pool: %v\n", err)
 	}
@@ -92,6 +109,30 @@ func main() {
 	subCountySvc := service.NewSubCountyService(subCountyRepo, inMemoryCache)
 	wardSvc := service.NewWardService(wardRepo, inMemoryCache)
 
+	// Initialize Neon Object Storage (S3-compatible path-style client)
+	objectStore, storeErr := storage.NewObjectStore(
+		ctx,
+		cfg.AWSAccessKeyID,
+		cfg.AWSSecretAccessKey,
+		cfg.AWSEndpointURLS3,
+		cfg.AWSRegion,
+		cfg.ObjectStorageBucket,
+	)
+	if storeErr != nil {
+		log.Printf("Neon Object Storage disabled: %v\n", storeErr)
+	} else {
+		log.Printf("Neon Object Storage enabled (bucket=%s, region=%s)\n", objectStore.Bucket(), cfg.AWSRegion)
+	}
+
+	exportRepo := postgres.NewExportRepository(dbPool)
+
+	// Start or connect to the local @neon/realtime/server query sealer so NEON_REALTIME_SECRET
+	// stays strictly server-side while Go serves the unified HTTP/SPA port.
+	signerURL, stopSigner := startRealtimeSignerIfNeeded(cfg)
+	if stopSigner != nil {
+		defer stopSigner()
+	}
+
 	// Use the handler.AppServices type so SetupRouter can register explicit handlers
 	svc := &handler.AppServices{
 		County:       countySvc,
@@ -99,6 +140,7 @@ func main() {
 		Spatial:      spatialSvc,
 		SubCounty:    subCountySvc,
 		Ward:         wardSvc,
+		Export:       handler.NewExportHandler(countySvc, exportRepo, objectStore, cfg.NeonRealtimeURL, signerURL),
 	}
 
 	// wire svc into handlers/router and apply rate limiter + HTTP cache headers middleware to /api/v1
@@ -162,4 +204,45 @@ func main() {
 	}
 
 	log.Println("Server shut down successfully")
+}
+
+// startRealtimeSignerIfNeeded launches the compiled @neon/realtime/server Node helper on localhost
+// when NEON_REALTIME_SECRET is configured and no external REALTIME_SIGNER_URL was supplied.
+func startRealtimeSignerIfNeeded(cfg config.Config) (string, func()) {
+	if cfg.RealtimeSignerURL != "" {
+		return cfg.RealtimeSignerURL, nil
+	}
+	if cfg.NeonRealtimeSecret == "" {
+		return "", nil
+	}
+	const entry = "realtime-server/dist/realtime-server/src/index.js"
+	if _, err := os.Stat(entry); err != nil {
+		log.Printf("Neon Realtime signer not built (%s missing); skipping sidecar\n", entry)
+		return "", nil
+	}
+
+	const signerPort = "18081"
+	cmd := exec.Command("node", entry)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Env = append(os.Environ(),
+		fmt.Sprintf("DATABASE_URL=%s", cfg.DBUrl),
+		fmt.Sprintf("NEON_REALTIME_URL=%s", cfg.NeonRealtimeURL),
+		fmt.Sprintf("NEON_REALTIME_SECRET=%s", cfg.NeonRealtimeSecret),
+		fmt.Sprintf("ENVIRONMENT=%s", cfg.Environment),
+		fmt.Sprintf("REALTIME_SIGNER_PORT=%s", signerPort),
+	)
+	if err := cmd.Start(); err != nil {
+		log.Printf("Failed to start Neon Realtime signer: %v\n", err)
+		return "", nil
+	}
+	log.Printf("Started Neon Realtime signer on 127.0.0.1:%s (pid=%d)\n", signerPort, cmd.Process.Pid)
+
+	stop := func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Signal(syscall.SIGTERM)
+			_, _ = cmd.Process.Wait()
+		}
+	}
+	return "http://127.0.0.1:" + signerPort, stop
 }
